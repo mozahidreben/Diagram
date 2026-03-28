@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Reben Petroleum</title>
+    <style>
+        :root { --bg: #0f172a; --panel: #1e293b; --accent: #fcf7f6; --red: #ef4444; --green: #10b981; --text: #f8fafc; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; display: flex; height: 100vh; background: #475569; color: var(--text); overflow: hidden; }
+        
+        #sidebar { width: 420px; background: var(--bg); padding: 20px; overflow-y: auto; z-index: 100; border-right: 4px solid var(--accent); box-shadow: 5px 0 15px rgba(0,0,0,0.3); }
+        .section { margin-bottom: 25px; border-bottom: 1px solid #334155; padding-bottom: 15px; }
+        h2 { color: var(--accent); margin: 0 0 15px 0; font-size: 20px; letter-spacing: 1px; }
+        label { font-size: 11px; color: var(--accent); text-transform: uppercase; font-weight: 900; display: block; margin-top: 12px; }
+        input, select, textarea { background: #1e293b !important; color: white !important; border: 2px solid #475569; padding: 10px; border-radius: 6px; width: 100%; margin-top: 5px; box-sizing: border-box; font-size: 14px; }
+        input:disabled { opacity: 0.5; cursor: not-allowed; }
+        textarea { height: 80px; border-color: var(--red); font-weight: bold; }
+        .btn-tool { background: var(--accent); color: #0f172a; padding: 12px; border-radius: 6px; font-weight: bold; cursor: pointer; border: none; width: 100%; margin-top: 8px; transition: 0.2s; }
+        .btn-tool:hover { filter: brightness(1.2); }
+        .control-card { background: var(--panel); padding: 15px; border-radius: 10px; margin-top: 15px; border: 1px solid #475569; position: relative; }
+        .btn-del { background: var(--red); color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; position: absolute; top: 10px; right: 10px; z-index: 10; }
+        .btn-lock { background: #475569; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; position: absolute; top: 10px; right: 45px; z-index: 10; font-size: 10px; }
+        .btn-lock.active { background: #f59e0b; color: black; }
+        .btn-clone { background: #334155; color: var(--accent); border: 1px solid var(--accent); padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: bold; margin-bottom: 5px; }
+        .btn-clone:hover { background: var(--accent); color: #0f172a; }
+
+        .noz-row { background: #0f172a; padding: 12px; border-radius: 8px; margin-top: 10px; border: 2px solid #334155; }
+        .faulty-noz { border-color: var(--red) !important; background: #450a0a; }
+
+        #main-container { flex-grow: 1; position: relative; background-color: #475569; overflow: auto; display: flex; align-items: flex-start; justify-content: flex-start; padding: 40px; }
+        
+        #canvas-svg { 
+            background-color: #94a3b8; 
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.4) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.4) 1px, transparent 1px),
+                linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+            background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+            background-position: -1px -1px, -1px -1px, -1px -1px, -1px -1px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5); 
+            cursor: crosshair; 
+            flex-shrink: 0; 
+        }
+
+        .mode-landscape #canvas-svg { width: 1600px; height: 1131px; }
+        .mode-portrait #canvas-svg { width: 1131px; height: 1600px; }
+
+        @media print {
+            @page { margin: 0; }
+            body { background: white !important; overflow: hidden !important; height: 100vh !important; width: 100vw !important; display: block !important; }
+            #sidebar { display: none !important; }
+            #main-container { padding: 0 !important; margin: 0 !important; background: white !important; width: 100vw !important; height: 100vh !important; display: flex !important; align-items: center; justify-content: center; overflow: hidden !important; }
+            #canvas-svg { 
+                box-shadow: none !important; 
+                width: 100% !important; 
+                height: auto !important; 
+                max-height: 98vh !important; 
+                background: white !important; 
+                page-break-inside: avoid;
+            }
+            #watermark-mozahid { fill: #000 !important; font-weight: bold !important; opacity: 1 !important; }
+            .arrow-tail { stroke: black !important; }
+            .mode-landscape { @page { size: landscape; } }
+            .mode-portrait { @page { size: portrait; } }
+        }
+        
+        .draggable-issue, .draggable-nozzle-id { cursor: move; }
+        .arrow-tail { stroke: white; }
+    </style>
+</head>
+<body class="mode-landscape">
+
+<div id="sidebar">
+    <h2>Reben Petroleum</h2>
+    
+    <div class="section">
+        <label>Designed By- Mozahid</label>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button class="btn-tool" style="background:#8b5cf6; color:white;" onclick="exportProject()">EXPORT JSON</button>
+            <button class="btn-tool" style="background:#06b6d4; color:white;" onclick="document.getElementById('import-input').click()">IMPORT JSON</button>
+            <input type="file" id="import-input" style="display:none" accept=".json" onchange="importProject(event)">
+        </div>
+    </div>
+
+    <div class="section">
+        <label>Orientation Settings</label>
+        <select id="orientation-select" onchange="updateOrientation(this.value)">
+            <option value="mode-landscape">Landscape Drawing Area</option>
+            <option value="mode-portrait">Portrait Drawing Area</option>
+        </select>
+    </div>
+
+    <div class="section">
+        <label>Add Elements</label>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button class="btn-tool" onclick="addItem('pump')">+ DISPENSER</button>
+            <button class="btn-tool" style="background:#af6b1e; color:white;" onclick="addItem('cladding')">+ CANOPY</button>
+            <button class="btn-tool" style="background:#334155; color:white;" onclick="addItem('road')">+ ROAD</button>
+            <button class="btn-tool" style="background:#f59e0b" onclick="addItem('arrow')">+ ARROW</button>
+            <button class="btn-tool" style="background:#ec4899" onclick="addItem('car')">+ CAR</button>
+            <button class="btn-tool" style="background:#10b981; color:white" onclick="addItem('text')">+ LABEL</button>
+        </div>
+    </div>
+    <div id="active-elements"></div>
+    <button class="btn-tool" style="background:var(--green); color:white; margin-top:20px; height:60px; font-size:18px;" onclick="window.print()">GENERATE PDF REPORT</button>
+    <button class="btn-tool" style="background:#64748b; color:white; margin-top:10px; height:40px; font-size:12px;" onclick="clearAllData()">RESET PROJECT</button>
+</div>
+
+<div id="main-container">
+    <svg id="canvas-svg" viewBox="0 0 1600 1131">
+        <defs>
+            <marker id="head" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="black" />
+            </marker>
+        </defs>
+        <g id="layer-canopy"></g>
+        <g id="layer-road"></g>
+        <g id="layer-objects"></g>
+        <g id="layer-summary"></g>
+        <text id="watermark-mozahid" x="1580" y="1110" text-anchor="end" style="font-family: Arial; font-weight: bold; font-size: 18px; fill: #1e293b; opacity: 0.8;">Designed By- Mozahid</text>
+    </svg>
+</div>
+
+<script>
+    let elements = [];
+    let dragTarget = null;
+    let dragType = 'item'; 
+    let dragOffset = { x: 0, y: 0 };
+    let dragContext = null;
+
+    function exportProject() {
+        const dataStr = JSON.stringify({
+            elements: elements,
+            orientation: document.body.className
+        }, null, 2);
+        const blob = new Blob([dataStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `HOTA_Project_${new Date().toISOString().slice(0,10)}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function importProject(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if (imported.elements) {
+                    elements = imported.elements;
+                    if (imported.orientation) {
+                        updateOrientation(imported.orientation);
+                        document.getElementById('orientation-select').value = imported.orientation;
+                    }
+                    renderControls();
+                    draw();
+                    saveState();
+                    alert("Project Imported Successfully");
+                }
+            } catch (err) {
+                alert("Error: Invalid JSON file");
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    function saveState() {
+        localStorage.setItem('hota_architect_elements', JSON.stringify(elements));
+        localStorage.setItem('hota_architect_orientation', document.body.className);
+    }
+
+    function loadState() {
+        const savedElements = localStorage.getItem('hota_architect_elements');
+        const savedOrientation = localStorage.getItem('hota_architect_orientation');
+        if (savedElements) elements = JSON.parse(savedElements);
+        if (savedOrientation) {
+            updateOrientation(savedOrientation);
+            document.getElementById('orientation-select').value = savedOrientation;
+        }
+        renderControls();
+        draw();
+    }
+
+    function clearAllData() {
+        if(confirm("Erase everything and start over?")) {
+            localStorage.clear();
+            location.reload();
+        }
+    }
+
+    function updateOrientation(val) {
+        document.body.className = val;
+        const svg = document.getElementById('canvas-svg');
+        const watermark = document.getElementById('watermark-mozahid');
+        
+        if(val === 'mode-portrait') {
+            svg.setAttribute('viewBox', '0 0 1131 1600');
+            watermark.setAttribute('x', '1110');
+            watermark.setAttribute('y', '1580');
+        } else {
+            svg.setAttribute('viewBox', '0 0 1600 1131');
+            watermark.setAttribute('x', '1580');
+            watermark.setAttribute('y', '1110');
+        }
+        saveState();
+    }
+
+    function initSummary() {
+        if (!elements.find(e => e.type === 'summary')) {
+            elements.push({ id: 'summary-box', type: 'summary', x: 30, y: 30, w: 240, h: 130, locked: false });
+        }
+    }
+
+    function addItem(type) {
+        let item = { 
+            id: Date.now(), type, x: 100, y: 100, rot: 0, w: 150, h: 90, locked: false,
+            label: (type === 'pump') ? "DISPENSER" : (type === 'text' ? "TEXT LABEL" : ""), 
+            nozzles: [] 
+        };
+        if(type === 'pump') item.nozzles = [{t:'91', s:'top', nid:'1/1', status:'ok', issue:'', offX: 0, offY: 0, nidOffX: 0, nidOffY: 0}];
+        if(type === 'cladding') { item.w = 500; item.h = 250; }
+        if(type === 'road') { item.w = 1000; item.h = 180; }
+        if(type === 'car') { item.w = 120; item.h = 60; }
+        if(type === 'arrow') { item.w = 140; item.h = 8; }
+        
+        elements.push(item);
+        renderControls();
+        draw();
+        saveState();
+    }
+
+    function duplicateItem(id) {
+        const original = elements.find(e => e.id == id);
+        if (!original) return;
+        const copy = JSON.parse(JSON.stringify(original));
+        copy.id = Date.now() + Math.random();
+        copy.x += 30;
+        copy.y += 30;
+        copy.locked = false;
+        elements.push(copy);
+        renderControls();
+        draw();
+        saveState();
+    }
+
+    function toggleLock(id) {
+        const item = elements.find(e => e.id == id);
+        item.locked = !item.locked;
+        renderControls();
+        draw();
+        saveState();
+    }
+
+    function updateItem(id, key, val) {
+        const item = elements.find(e => e.id == id);
+        if(item.locked) return;
+        item[key] = (['rot', 'w', 'h', 'x', 'y'].includes(key)) ? (parseInt(val) || 0) : val;
+        draw();
+        saveState();
+    }
+
+    function updateNozzle(pId, nIdx, key, val) {
+        const p = elements.find(e => e.id == pId);
+        p.nozzles[nIdx][key] = val;
+        draw();
+        saveState();
+    }
+
+    function addNozzle(id) {
+        elements.find(e => e.id == id).nozzles.push({t:'91', s:'top', nid:'1/1', status:'ok', issue:'', offX: 0, offY: 0, nidOffX: 0, nidOffY: 0});
+        renderControls(); draw();
+        saveState();
+    }
+
+    function removeNozzle(pId, nIdx) {
+        elements.find(e => e.id == pId).nozzles.splice(nIdx, 1);
+        renderControls(); draw();
+        saveState();
+    }
+
+    function renderControls() {
+        const container = document.getElementById('active-elements');
+        container.innerHTML = '';
+        elements.slice().reverse().forEach(el => {
+            if(el.type === 'summary') return;
+            let html = `<div class="control-card" style="${el.locked ? 'border-left: 5px solid #f59e0b' : ''}">
+                <button class="btn-lock ${el.locked ? 'active' : ''}" onclick="toggleLock(${el.id})">${el.locked ? 'UNLOCK' : 'LOCK'}</button>
+                <button class="btn-del" onclick="deleteItem(${el.id})">✕</button>
+                <button class="btn-clone" onclick="duplicateItem(${el.id})">CLONE 📄</button><br>
+                <b style="color:var(--accent)">${el.type.toUpperCase()} ${el.locked ? '🔒' : ''}</b>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+                    <div><label>Width</label><input type="number" ${el.locked ? 'disabled' : ''} value="${el.w}" oninput="updateItem(${el.id}, 'w', this.value)"></div>
+                    <div><label>Height</label><input type="number" ${el.locked ? 'disabled' : ''} value="${el.h}" oninput="updateItem(${el.id}, 'h', this.value)"></div>
+                    <div><label>Rotate °</label><input type="number" ${el.locked ? 'disabled' : ''} value="${el.rot}" oninput="updateItem(${el.id}, 'rot', this.value)"></div>
+                    ${el.type==='pump'||el.type==='text' ? `<div style="grid-column:span 2"><label>Label</label><input type="text" ${el.locked ? 'disabled' : ''} value="${el.label}" oninput="updateItem(${el.id}, 'label', this.value)"></div>` : ''}
+                </div>`;
+            if(el.type === 'pump') {
+                el.nozzles.forEach((noz, nIdx) => {
+                    html += `<div class="noz-row ${noz.status==='issue'?'faulty-noz':''}">
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                            <div><label>ID</label><input type="text" value="${noz.nid}" oninput="updateNozzle(${el.id}, ${nIdx}, 'nid', this.value)"></div>
+                            <div><label>Fuel</label>
+                                <select onchange="updateNozzle(${el.id}, ${nIdx}, 't', this.value)">
+                                    <option value="91" ${noz.t=='91'?'selected':''}>91</option>
+                                    <option value="95" ${noz.t=='95'?'selected':''}>95</option>
+                                    <option value="D" ${noz.t=='D'?'selected':''}>D</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+                            <div><label>Pos</label>
+                                <select onchange="updateNozzle(${el.id}, ${nIdx}, 's', this.value)">
+                                    <option value="top" ${noz.s=='top'?'selected':''}>UP</option>
+                                    <option value="bottom" ${noz.s=='bottom'?'selected':''}>DOWN</option>
+                                    <option value="left" ${noz.s=='left'?'selected':''}>LEFT</option>
+                                    <option value="right" ${noz.s=='right'?'selected':''}>RIGHT</option>
+                                </select>
+                            </div>
+                            <div><label>Cond</label>
+                                <select onchange="updateNozzle(${el.id}, ${nIdx}, 'status', this.value)">
+                                    <option value="ok" ${noz.status=='ok'?'selected':''}>OK</option>
+                                    <option value="issue" ${noz.status=='issue'?'selected':''}>ISSUE</option>
+                                </select>
+                            </div>
+                        </div>
+                        ${noz.status==='issue' ? `<div style="margin-top:10px;"><textarea oninput="updateNozzle(${el.id}, ${nIdx}, 'issue', this.value)">${noz.issue}</textarea></div>` : ''}
+                        <button onclick="removeNozzle(${el.id}, ${nIdx})" style="color:var(--red); background:none; border:none; cursor:pointer; font-size:11px; margin-top:10px;">× DELETE NOZZLE</button>
+                    </div>`;
+                });
+                html += `<button class="btn-tool" style="background:#6366f1; color:white; font-size:12px;" onclick="addNozzle(${el.id})">+ ADD NOZZLE</button>`;
+            }
+            container.innerHTML += html + `</div>`;
+        });
+    }
+
+    function deleteItem(id) { elements = elements.filter(e => e.id !== id); renderControls(); draw(); saveState(); }
+
+    function draw() {
+        initSummary();
+        const roadLayer = document.getElementById('layer-road');
+        const canopyLayer = document.getElementById('layer-canopy');
+        const objectLayer = document.getElementById('layer-objects');
+        const summaryLayer = document.getElementById('layer-summary');
+        
+        roadLayer.innerHTML = ''; canopyLayer.innerHTML = ''; objectLayer.innerHTML = ''; summaryLayer.innerHTML = '';
+        let count91 = 0, count95 = 0, countD = 0, countFaulty = 0;
+
+        elements.forEach(el => {
+            if (el.type === 'summary') return;
+            const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            g.setAttribute("transform", `translate(${el.x},${el.y}) rotate(${el.rot}, ${el.w/2}, ${el.h/2})`);
+            g.setAttribute("class", "draggable");
+            g.dataset.id = el.id;
+            g.style.cursor = el.locked ? "default" : "move";
+
+            if(el.type === 'pump') {
+                const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                r.setAttribute("width", el.w); r.setAttribute("height", el.h);
+                r.setAttribute("fill", "white"); r.setAttribute("stroke", "#000"); r.setAttribute("stroke-width", "2"); g.appendChild(r);
+                const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                t.setAttribute("x", el.w/2); t.setAttribute("y", el.h/2+5); t.setAttribute("text-anchor", "middle");
+                t.setAttribute("style", "font-weight:bold; font-size:14px; fill:black;"); t.textContent = el.label; g.appendChild(t);
+                el.nozzles.forEach((n, i) => {
+                    if(n.t === '91') count91++; if(n.t === '95') count95++; if(n.t === 'D') countD++;
+                    if(n.status === 'issue') countFaulty++;
+                    const sideGroup = el.nozzles.filter(nz => nz.s === n.s);
+                    const idxInSide = sideGroup.indexOf(n);
+                    let x1, y1, x2, y2, tx, ty, ix, iy, iAnchor;
+                    const space = (n.s==='top'||n.s==='bottom' ? el.w : el.h) / (sideGroup.length + 1) * (idxInSide + 1);
+                    if(n.s==='top') { x1=x2=space; y1=0; y2=-55; tx=x1; ty=y2-20; ix=x1+15; iy=y2-25; iAnchor="start"; }
+                    if(n.s==='bottom') { x1=x2=space; y1=el.h; y2=el.h+55; tx=x1; ty=y2+30; ix=x1+15; iy=y2+35; iAnchor="start"; }
+                    if(n.s==='left') { y1=y2=space; x1=0; x2=-55; tx=x2-30; ty=y1+5; ix=x2-15; iy=y1-15; iAnchor="end"; }
+                    if(n.s==='right') { y1=y2=space; x1=el.w; x2=el.w+55; tx=x2+30; ty=y1+5; ix=x2+15; iy=y1-15; iAnchor="start"; }
+                    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                    line.setAttribute("x1", x1); line.setAttribute("y1", y1); line.setAttribute("x2", x2); line.setAttribute("y2", y2);
+                    line.setAttribute("stroke", n.status==='issue'?'red':'black'); line.setAttribute("stroke-width", "3");
+                    line.setAttribute("marker-end", "url(#head)"); g.appendChild(line);
+                    const typeTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                    typeTxt.setAttribute("x", tx); typeTxt.setAttribute("y", ty); typeTxt.setAttribute("text-anchor", "middle");
+                    typeTxt.setAttribute("style", `font-size:12px; font-weight:bold; fill:${n.status==='issue'?'red':'black'}`);
+                    typeTxt.textContent = n.t; g.appendChild(typeTxt);
+                    const nidTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                    nidTxt.setAttribute("x", tx + (n.nidOffX || 0)); nidTxt.setAttribute("y", ty + 13 + (n.nidOffY || 0)); nidTxt.setAttribute("text-anchor", "middle");
+                    nidTxt.setAttribute("class", "draggable-nozzle-id"); nidTxt.dataset.pId = el.id; nidTxt.dataset.nIdx = i;
+                    nidTxt.setAttribute("style", `font-size:12px; font-weight:bold; fill:${n.status==='issue'?'red':'black'}`);
+                    nidTxt.textContent = n.nid; g.appendChild(nidTxt);
+                    if(n.status==='issue' && n.issue) {
+                        const iss = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                        iss.setAttribute("x", ix + (n.offX || 0)); iss.setAttribute("y", iy + (n.offY || 0)); iss.setAttribute("text-anchor", iAnchor);
+                        iss.setAttribute("class", "draggable-issue"); iss.dataset.pId = el.id; iss.dataset.nIdx = i;
+                        iss.setAttribute("style", "font-size:12px; fill:red; font-weight:900;");
+                        iss.textContent = "● " + n.issue; g.appendChild(iss);
+                    }
+                });
+                objectLayer.appendChild(g);
+            } else if(el.type === 'cladding') {
+                const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                r.setAttribute("width", el.w); r.setAttribute("height", el.h);
+                r.setAttribute("fill", "none"); r.setAttribute("stroke", "black"); r.setAttribute("stroke-width", "3"); r.setAttribute("rx", "10"); r.setAttribute("pointer-events", "all");
+                g.appendChild(r);
+                canopyLayer.appendChild(g);
+            } else if(el.type === 'road') {
+                const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                r.setAttribute("width", el.w); r.setAttribute("height", el.h);
+                r.setAttribute("fill", "#334155"); g.appendChild(r);
+                const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                l.setAttribute("x1", 0); l.setAttribute("y1", el.h/2); l.setAttribute("x2", el.w); l.setAttribute("y2", el.h/2);
+                l.setAttribute("stroke", "white"); l.setAttribute("stroke-width", "3"); l.setAttribute("stroke-dasharray", "40,30"); g.appendChild(l);
+                roadLayer.appendChild(g);
+            } else if(el.type === 'car') {
+                const img = document.createElementNS("http://www.w3.org/2000/svg", "image");
+                img.setAttributeNS("http://www.w3.org/1999/xlink", "href", "car.png");
+                img.setAttribute("width", el.w); img.setAttribute("height", el.h);
+                img.setAttribute("preserveAspectRatio", "none"); g.appendChild(img);
+                objectLayer.appendChild(g);
+            } else if(el.type === 'arrow') {
+                const al = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                al.setAttribute("x1", 0); al.setAttribute("y1", el.h/2); al.setAttribute("x2", el.w); al.setAttribute("y2", el.h/2);
+                al.setAttribute("class", "arrow-tail"); al.setAttribute("stroke-width", el.h); al.setAttribute("marker-end", "url(#head)"); g.appendChild(al);
+                objectLayer.appendChild(g);
+            } else if(el.type === 'text') {
+                const tx = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                tx.setAttribute("style", "font-weight:bold; font-size:28px; fill:#0f172a;"); tx.textContent = el.label; g.appendChild(tx);
+                objectLayer.appendChild(g);
+            }
+        });
+
+        const s = elements.find(e => e.type === 'summary');
+        const boxG = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        boxG.setAttribute("transform", `translate(${s.x}, ${s.y})`); boxG.setAttribute("class", "draggable"); boxG.dataset.id = s.id;
+        boxG.innerHTML = `<rect width="${s.w}" height="${s.h}" fill="white" stroke="#0f172a" stroke-width="2" rx="10"/>
+            <text x="20" y="35" style="font-family: Arial, sans-serif; font-weight: bold; font-size: 16px; fill: black;">
+                <tspan x="20" dy="0">91- Total Nozzles - ${count91}</tspan><tspan x="20" dy="25">95- Total Nozzles - ${count95}</tspan><tspan x="20" dy="25">D - Total Nozzles - ${countD}</tspan><tspan x="20" dy="30" style="fill: red;">Faulty Nozzles - ${countFaulty}</tspan>
+            </text>`;
+        summaryLayer.appendChild(boxG);
+    }
+
+    const svg = document.getElementById('canvas-svg');
+    const getCoords = (e) => {
+        const pt = svg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        const transformed = pt.matrixTransform(svg.getScreenCTM().inverse());
+        return { x: transformed.x, y: transformed.y };
+    };
+
+    svg.onmousedown = (e) => {
+        const issueT = e.target.closest('.draggable-issue');
+        const nidT = e.target.closest('.draggable-nozzle-id');
+        const itemT = e.target.closest('.draggable');
+        if(!itemT && !issueT && !nidT) return;
+        
+        const elId = (issueT || nidT) ? (issueT || nidT).dataset.pId : itemT.dataset.id;
+        const el = elements.find(item => item.id == elId || item.id == elId.toString());
+        if(el && el.locked) return;
+
+        const pos = getCoords(e);
+        if(issueT || nidT) {
+            dragTarget = issueT || nidT; 
+            dragType = issueT ? 'issue' : 'nid-label';
+            const noz = el.nozzles[dragTarget.dataset.nIdx];
+            dragOffset.x = pos.x - (dragType === 'issue' ? (noz.offX || 0) : (noz.nidOffX || 0));
+            dragOffset.y = pos.y - (dragType === 'issue' ? (noz.offY || 0) : (noz.nidOffY || 0));
+            dragContext = { pId: el.id, nIdx: dragTarget.dataset.nIdx };
+        } else if(itemT) {
+            dragTarget = itemT; 
+            dragType = (itemT.dataset.id === 'summary-box') ? 'summary' : 'item';
+            dragOffset.x = pos.x - el.x; 
+            dragOffset.y = pos.y - el.y;
+            itemT.parentNode.appendChild(itemT);
+        }
+    };
+
+    window.onmousemove = (e) => {
+        if(dragTarget) {
+            const pos = getCoords(e);
+            if (dragType === 'issue' || dragType === 'nid-label') {
+                const dispenser = elements.find(item => item.id == dragContext.pId);
+                const noz = dispenser.nozzles[dragContext.nIdx];
+                if(dragType === 'issue') { 
+                    noz.offX = pos.x - dragOffset.x; 
+                    noz.offY = pos.y - dragOffset.y; 
+                } else { 
+                    noz.nidOffX = pos.x - dragOffset.x; 
+                    noz.nidOffY = pos.y - dragOffset.y; 
+                }
+            } else {
+                const el = elements.find(item => item.id == dragTarget.dataset.id);
+                el.x = pos.x - dragOffset.x; 
+                el.y = pos.y - dragOffset.y;
+            }
+            draw();
+        }
+    };
+
+    window.onmouseup = () => { if(dragTarget) saveState(); dragTarget = null; dragContext = null; };
+    window.onload = () => { loadState(); };
+</script>
+</body>
+</html>
