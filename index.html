@@ -218,9 +218,10 @@
         let item = { 
             id: Date.now(), type, x: 100, y: 100, rot: 0, w: 150, h: 90, locked: false,
             label: (type === 'pump') ? "DISPENSER" : (type === 'text' ? "TEXT LABEL" : ""), 
+            fontSize: (type === 'text' ? 28 : 14),
             nozzles: [] 
         };
-        if(type === 'pump') item.nozzles = [{t:'91', s:'top', nid:'1/1', status:'ok', issue:'', offX: 0, offY: 0, nidOffX: 0, nidOffY: 0}];
+        if(type === 'pump') item.nozzles = [{t:'91', s:'top', nid:'1/1', status:'ok', issue:'', offX: 0, offY: 0, nidOffX: 0, nidOffY: 0, tSize: 12, nidSize: 12, issueSize: 12}];
         if(type === 'cladding') { item.w = 500; item.h = 250; }
         if(type === 'road') { item.w = 1000; item.h = 180; }
         if(type === 'car') { item.w = 120; item.h = 60; }
@@ -257,20 +258,20 @@
     function updateItem(id, key, val) {
         const item = elements.find(e => e.id == id);
         if(item.locked) return;
-        item[key] = (['rot', 'w', 'h', 'x', 'y'].includes(key)) ? (parseInt(val) || 0) : val;
+        item[key] = (['rot', 'w', 'h', 'x', 'y', 'fontSize'].includes(key)) ? (parseInt(val) || 0) : val;
         draw();
         saveState();
     }
 
     function updateNozzle(pId, nIdx, key, val) {
         const p = elements.find(e => e.id == pId);
-        p.nozzles[nIdx][key] = val;
+        p.nozzles[nIdx][key] = (['tSize', 'nidSize', 'issueSize'].includes(key)) ? (parseInt(val) || 12) : val;
         draw();
         saveState();
     }
 
     function addNozzle(id) {
-        elements.find(e => e.id == id).nozzles.push({t:'91', s:'top', nid:'1/1', status:'ok', issue:'', offX: 0, offY: 0, nidOffX: 0, nidOffY: 0});
+        elements.find(e => e.id == id).nozzles.push({t:'91', s:'top', nid:'1/1', status:'ok', issue:'', offX: 0, offY: 0, nidOffX: 0, nidOffY: 0, tSize: 12, nidSize: 12, issueSize: 12});
         renderControls(); draw();
         saveState();
     }
@@ -295,13 +296,18 @@
                     <div><label>Width</label><input type="number" ${el.locked ? 'disabled' : ''} value="${el.w}" oninput="updateItem(${el.id}, 'w', this.value)"></div>
                     <div><label>Height</label><input type="number" ${el.locked ? 'disabled' : ''} value="${el.h}" oninput="updateItem(${el.id}, 'h', this.value)"></div>
                     <div><label>Rotate °</label><input type="number" ${el.locked ? 'disabled' : ''} value="${el.rot}" oninput="updateItem(${el.id}, 'rot', this.value)"></div>
-                    ${el.type==='pump'||el.type==='text' ? `<div style="grid-column:span 2"><label>Label</label><input type="text" ${el.locked ? 'disabled' : ''} value="${el.label}" oninput="updateItem(${el.id}, 'label', this.value)"></div>` : ''}
+                    ${el.type==='pump'||el.type==='text' ? `
+                    <div style="grid-column:span 2; display:flex; gap:10px;">
+                        <div style="flex-grow:1"><label>Label</label><input type="text" ${el.locked ? 'disabled' : ''} value="${el.label}" oninput="updateItem(${el.id}, 'label', this.value)"></div>
+                        <div style="width:70px"><label>Size</label><input type="number" ${el.locked ? 'disabled' : ''} value="${el.fontSize || (el.type==='text'?28:14)}" oninput="updateItem(${el.id}, 'fontSize', this.value)"></div>
+                    </div>` : ''}
                 </div>`;
             if(el.type === 'pump') {
                 el.nozzles.forEach((noz, nIdx) => {
                     html += `<div class="noz-row ${noz.status==='issue'?'faulty-noz':''}">
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <div style="display:grid; grid-template-columns:1fr 60px 1fr 60px; gap:8px;">
                             <div><label>ID</label><input type="text" value="${noz.nid}" oninput="updateNozzle(${el.id}, ${nIdx}, 'nid', this.value)"></div>
+                            <div><label>Size</label><input type="number" value="${noz.nidSize || 12}" oninput="updateNozzle(${el.id}, ${nIdx}, 'nidSize', this.value)"></div>
                             <div><label>Fuel</label>
                                 <select onchange="updateNozzle(${el.id}, ${nIdx}, 't', this.value)">
                                     <option value="91" ${noz.t=='91'?'selected':''}>91</option>
@@ -309,6 +315,7 @@
                                     <option value="D" ${noz.t=='D'?'selected':''}>D</option>
                                 </select>
                             </div>
+                            <div><label>Size</label><input type="number" value="${noz.tSize || 12}" oninput="updateNozzle(${el.id}, ${nIdx}, 'tSize', this.value)"></div>
                         </div>
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
                             <div><label>Pos</label>
@@ -326,7 +333,11 @@
                                 </select>
                             </div>
                         </div>
-                        ${noz.status==='issue' ? `<div style="margin-top:10px;"><textarea oninput="updateNozzle(${el.id}, ${nIdx}, 'issue', this.value)">${noz.issue}</textarea></div>` : ''}
+                        ${noz.status==='issue' ? `
+                        <div style="margin-top:10px; display:flex; gap:10px;">
+                            <div style="flex-grow:1"><textarea oninput="updateNozzle(${el.id}, ${nIdx}, 'issue', this.value)">${noz.issue}</textarea></div>
+                            <div style="width:70px"><label>Size</label><input type="number" value="${noz.issueSize || 12}" oninput="updateNozzle(${el.id}, ${nIdx}, 'issueSize', this.value)"></div>
+                        </div>` : ''}
                         <button onclick="removeNozzle(${el.id}, ${nIdx})" style="color:var(--red); background:none; border:none; cursor:pointer; font-size:11px; margin-top:10px;">× DELETE NOZZLE</button>
                     </div>`;
                 });
@@ -362,7 +373,7 @@
                 r.setAttribute("fill", "white"); r.setAttribute("stroke", "#000"); r.setAttribute("stroke-width", "2"); g.appendChild(r);
                 const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
                 t.setAttribute("x", el.w/2); t.setAttribute("y", el.h/2+5); t.setAttribute("text-anchor", "middle");
-                t.setAttribute("style", "font-weight:bold; font-size:14px; fill:black;"); t.textContent = el.label; g.appendChild(t);
+                t.setAttribute("style", `font-weight:bold; font-size:${el.fontSize || 14}px; fill:black;`); t.textContent = el.label; g.appendChild(t);
                 el.nozzles.forEach((n, i) => {
                     if(n.t === '91') count91++; if(n.t === '95') count95++; if(n.t === 'D') countD++;
                     if(n.status === 'issue') countFaulty++;
@@ -380,18 +391,18 @@
                     line.setAttribute("marker-end", "url(#head)"); g.appendChild(line);
                     const typeTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
                     typeTxt.setAttribute("x", tx); typeTxt.setAttribute("y", ty); typeTxt.setAttribute("text-anchor", "middle");
-                    typeTxt.setAttribute("style", `font-size:12px; font-weight:bold; fill:${n.status==='issue'?'red':'black'}`);
+                    typeTxt.setAttribute("style", `font-size:${n.tSize || 12}px; font-weight:bold; fill:${n.status==='issue'?'red':'black'}`);
                     typeTxt.textContent = n.t; g.appendChild(typeTxt);
                     const nidTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
                     nidTxt.setAttribute("x", tx + (n.nidOffX || 0)); nidTxt.setAttribute("y", ty + 13 + (n.nidOffY || 0)); nidTxt.setAttribute("text-anchor", "middle");
                     nidTxt.setAttribute("class", "draggable-nozzle-id"); nidTxt.dataset.pId = el.id; nidTxt.dataset.nIdx = i;
-                    nidTxt.setAttribute("style", `font-size:12px; font-weight:bold; fill:${n.status==='issue'?'red':'black'}`);
+                    nidTxt.setAttribute("style", `font-size:${n.nidSize || 12}px; font-weight:bold; fill:${n.status==='issue'?'red':'black'}`);
                     nidTxt.textContent = n.nid; g.appendChild(nidTxt);
                     if(n.status==='issue' && n.issue) {
                         const iss = document.createElementNS("http://www.w3.org/2000/svg", "text");
                         iss.setAttribute("x", ix + (n.offX || 0)); iss.setAttribute("y", iy + (n.offY || 0)); iss.setAttribute("text-anchor", iAnchor);
                         iss.setAttribute("class", "draggable-issue"); iss.dataset.pId = el.id; iss.dataset.nIdx = i;
-                        iss.setAttribute("style", "font-size:12px; fill:red; font-weight:900;");
+                        iss.setAttribute("style", `font-size:${n.issueSize || 12}px; fill:red; font-weight:900;`);
                         iss.textContent = "● " + n.issue; g.appendChild(iss);
                     }
                 });
@@ -423,7 +434,7 @@
                 objectLayer.appendChild(g);
             } else if(el.type === 'text') {
                 const tx = document.createElementNS("http://www.w3.org/2000/svg", "text");
-                tx.setAttribute("style", "font-weight:bold; font-size:28px; fill:#0f172a;"); tx.textContent = el.label; g.appendChild(tx);
+                tx.setAttribute("style", `font-weight:bold; font-size:${el.fontSize || 28}px; fill:#0f172a;`); tx.textContent = el.label; g.appendChild(tx);
                 objectLayer.appendChild(g);
             }
         });
